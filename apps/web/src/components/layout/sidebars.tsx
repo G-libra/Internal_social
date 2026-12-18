@@ -13,33 +13,67 @@ import { useAuth } from '@/stores/auth';
 import { useUi } from '@/stores/ui';
 import { ADMIN_NAV, NAV } from './nav';
 
+
 export function LeftNav({ admin }: { admin?: boolean }) {
   const path = usePathname();
   const user = useAuth((s) => s.user);
-  const unread = useQuery({ queryKey: ['unread'], queryFn: () => api<{ unreadCount: number }>('/notifications/unread-count') });
-  const items = admin ? ADMIN_NAV.map((i) => ({ ...i, icon: Shield })) : NAV;
-  const active = (href: string) => (href === '/' ? path === '/' : href === '/admin' ? path === '/admin' : path.startsWith(href));
+  const unread = useQuery({
+    queryKey: ['unread'],
+    queryFn: () => api<{ unreadCount: number }>('/notifications/unread-count'),
+  });
+
+  const items = admin
+    ? ADMIN_NAV.map((i) => ({ ...i, icon: Shield }))
+    : NAV;
+
+  const active = (href: string) =>
+    href === '/'
+      ? path === '/'
+      : href === '/admin'
+        ? path === '/admin'
+        : path.startsWith(href);
+
   return (
     <nav
       aria-label={admin ? 'Menu quản trị' : 'Menu chính'}
       className="space-y-1 rounded-2xl border border-line bg-card p-2 shadow-sm"
     >
       {items.map(({ href, label, icon: Icon }) => (
-        <Link key={label} href={href} aria-current={active(href) ? 'page' : undefined}
+        <Link
+          key={label}
+          href={href}
+          aria-current={active(href) ? 'page' : undefined}
           className={cn(
             'group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-all',
             'hover:bg-subtle hover:text-fg',
-            active(href) &&
-              'bg-primary/10 text-primary shadow-sm'
+            active(href) && 'bg-primary/10 text-primary shadow-sm'
           )}
-          <Icon className="h-5 w-5" aria-hidden />{label}
-          {href === '/notifications' && (unread.data?.unreadCount ?? 0) > 0 && <span className="ml-auto rounded-full bg-danger px-1.5 text-xs text-white">{unread.data?.unreadCount}</span>}
+        >
+          <Icon className="h-5 w-5" aria-hidden />
+          {label}
+
+          {href === '/notifications' &&
+            (unread.data?.unreadCount ?? 0) > 0 && (
+              <span className="ml-auto rounded-full bg-danger px-1.5 text-xs text-white">
+                {unread.data?.unreadCount}
+              </span>
+            )}
         </Link>
       ))}
-      {!admin && isStaff(user) && <Link href="/admin" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-subtle"><Shield className="h-5 w-5" aria-hidden />Quản trị</Link>}
+
+      {!admin && isStaff(user) && (
+        <Link
+          href="/admin"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-subtle"
+        >
+          <Shield className="h-5 w-5" aria-hidden />
+          Quản trị
+        </Link>
+      )}
     </nav>
   );
 }
+
 
 function Widget({ title, children, href }: { title: string; children: React.ReactNode; href?: string }) {
   return (
