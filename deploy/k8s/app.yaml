@@ -1,0 +1,101 @@
+# Reference manifests for Kubernetes (api + web + ingress + autoscaling).
+# Assumes managed PostgreSQL / Redis / S3-compatible storage. Create the secret first (never commit values):
+#   kubectl -n internal-social create secret generic internal-social-secrets \
+#     --from-literal=DATABASE_URL=... --from-literal=REDIS_URL=... --from-literal=JWT_SECRET=... \
+#     --from-literal=JWT_REFRESH_SECRET=... --from-literal=STORAGE_ACCESS_KEY=... --from-literal=STORAGE_SECRET_KEY=...
+# Run migrations as a Job/CI step before rollout:  docker run --rm -e MIGRATOR_DATABASE_URL=... <image> migrate
+apiVersion: v1
+kind: Namespace
+metadata: { name: internal-social }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: internal-social-config, namespace: internal-social }
+data:
+  NODE_ENV: production
+  PORT: "4000"
+  TRUST_PROXY: "1"
+  APP_URL: https://social.example.com
+  CORS_ORIGINS: https://social.example.com
+  STORAGE_ENDPOINT: https://s3.example.com
+  STORAGE_PUBLIC_ENDPOINT: https://s3.example.com
+  STORAGE_BUCKET: internal-social
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, namespace: internal-social }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: api
+          image: ghcr.io/your-org/internal-social-api:latest
+          ports: [{ containerPort: 4000 }]
+          envFrom:
+            - configMapRef: { name: internal-social-config }
+            - secretRef: { name: internal-social-secrets }
+          readinessProbe: { httpGet: { path: /api/v1/health, port: 4000 }, periodSeconds: 5, failureThreshold: 6 }
+          livenessProbe: { httpGet: { path: /api/v1/health, port: 4000 }, initialDelaySeconds: 20, periodSeconds: 15 }
+          resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { cpu: "1", memory: 768Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api, namespace: internal-social }
+spec: { selector: { app: api }, ports: [{ port: 4000, targetPort: 4000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: internal-social }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: web
+          image: ghcr.io/your-org/internal-social-web:latest
+          ports: [{ containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /login, port: 3000 }, periodSeconds: 5 }
+          resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { cpu: 500m, memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: web, namespace: internal-social }
+spec: { selector: { app: web }, ports: [{ port: 3000, targetPort: 3000 }] }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: social
+  namespace: internal-social
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 60m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"   # WebSocket
+spec:
+  ingressClassName: nginx
+  tls: [{ hosts: [social.example.com], secretName: social-tls }]
+  rules:
+    - host: social.example.com
+      http:
+        paths:
+          - { path: /api, pathType: Prefix, backend: { service: { name: api, port: { number: 4000 } } } }
+          - { path: /socket.io, pathType: Prefix, backend: { service: { name: api, port: { number: 4000 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: web, port: { number: 3000 } } } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: api, namespace: internal-social }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: api }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } } }]

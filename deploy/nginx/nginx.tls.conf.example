@@ -1,0 +1,15 @@
+# Production TLS variant. Mount over nginx.conf and provide /etc/nginx/certs/{fullchain.pem,privkey.pem}
+# (e.g. from your corporate CA or certbot). Every `location` block is identical to nginx.conf.
+server {
+  listen 80;
+  return 301 https://$host$request_uri;
+}
+server {
+  listen 443 ssl http2;
+  ssl_certificate     /etc/nginx/certs/fullchain.pem;
+  ssl_certificate_key /etc/nginx/certs/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:SSL:10m;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  # ... same add_header lines and location blocks as nginx.conf ...
+}

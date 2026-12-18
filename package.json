@@ -1,0 +1,14 @@
+{
+  "name": "internal-social",
+  "private": true,
+  "description": "Enterprise internal social network. Two independent apps (no workspaces): apps/api (NestJS) and apps/web (Next.js).",
+  "scripts": {
+    "api": "npm --prefix apps/api run",
+    "web": "npm --prefix apps/web run",
+    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install",
+    "db:bootstrap": "npm --prefix apps/api run db:bootstrap",
+    "up": "docker compose up -d --build",
+    "down": "docker compose down",
+    "seed": "docker compose --profile tools run --rm seed"
+  }
+}
