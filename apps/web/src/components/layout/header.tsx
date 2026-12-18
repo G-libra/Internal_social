@@ -37,8 +37,20 @@ function SearchBox() {
     <div ref={box} className="relative w-full max-w-xl">
       <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) go(`/search?q=${encodeURIComponent(q.trim())}`); }}>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-        <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Tìm người, bài viết, nhóm, tài liệu…" aria-label="Tìm kiếm" autoComplete="off"
+        
+        <input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          placeholder="Tìm người, bài viết, nhóm, tài liệu…"
+          aria-label="Tìm kiếm"
+          autoComplete="off"
           className="w-full rounded-xl border border-line bg-subtle py-2.5 pl-10 pr-4 text-sm transition-all placeholder:text-muted hover:border-primary/40 focus:border-primary focus:bg-card focus:ring-2 focus:ring-primary/10"
+        />
+
       </form>
       {open && dq && data && (
         <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-card py-1 text-sm shadow-lg">
