@@ -105,7 +105,7 @@ jobs:
         run: |
           for app in api web; do (cd apps/$app && npm install --package-lock-only --no-audit --no-fund && npm audit --audit-level=high); done
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
       - name: Filesystem / IaC scan
         uses: aquasecurity/trivy-action@0.24.0
