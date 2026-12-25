@@ -1,5 +1,5 @@
 # Build context = repository root:  docker build -f apps/api/Dockerfile .
-FROM node:20-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates postgresql-client && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
